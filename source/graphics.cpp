@@ -138,6 +138,22 @@ Rect Transform::mapRect(const Rect& rect) const
     return result;
 }
 
+bool Transform::preservesBoxes() const
+{
+    return (m_matrix.b == 0.f && m_matrix.c == 0.f && std::abs(m_matrix.a) == std::abs(m_matrix.d))
+        || (m_matrix.a == 0.f && m_matrix.d == 0.f && std::abs(m_matrix.b) == std::abs(m_matrix.c));
+}
+
+Rect Transform::inflateForPen(const Rect& rect, float radius) const
+{
+    // How far the transform takes a circle of that radius along each axis, or
+    // the one radius that plutovg strokes with instead, if it is more.
+    auto scale = std::hypot(xScale(), yScale()) / PLUTOVG_SQRT2;
+    auto dx = radius * std::max<float>(scale, std::hypot(m_matrix.a, m_matrix.c));
+    auto dy = radius * std::max<float>(scale, std::hypot(m_matrix.b, m_matrix.d));
+    return Rect(rect.x - dx, rect.y - dy, rect.w + dx * 2.f, rect.h + dy * 2.f);
+}
+
 float Transform::xScale() const
 {
     return std::sqrt(m_matrix.a * m_matrix.a + m_matrix.b * m_matrix.b);
@@ -293,6 +309,19 @@ Rect Path::boundingRect() const
         return Rect::Empty;
     plutovg_rect_t extents;
     plutovg_path_extents(m_data, &extents, false);
+    return extents;
+}
+
+Rect Path::boundingRect(const Transform& transform) const
+{
+    if(m_data == nullptr)
+        return Rect::Empty;
+    plutovg_path_t* path = plutovg_path_clone(m_data);
+    plutovg_path_transform(path, &transform.matrix());
+
+    plutovg_rect_t extents;
+    plutovg_path_extents(path, &extents, false);
+    plutovg_path_destroy(path);
     return extents;
 }
 

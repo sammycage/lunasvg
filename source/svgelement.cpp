@@ -305,12 +305,28 @@ Rect SVGElement::strokeBoundingBox() const
     auto strokeBoundingBox = Rect::Invalid;
     for(const auto& child : m_children) {
         if(auto element = toSVGElement(child); element && !element->isHiddenElement()) {
-            strokeBoundingBox.unite(element->localTransform().mapRect(element->strokeBoundingBox()));
+            strokeBoundingBox.unite(element->mapStrokeBoundingBox(element->localTransform()));
         }
     }
 
     if(!strokeBoundingBox.isValid())
         strokeBoundingBox = Rect::Empty;
+    return strokeBoundingBox;
+}
+
+Rect SVGElement::mapStrokeBoundingBox(const Transform& transform) const
+{
+    if(transform.preservesBoxes())
+        return transform.mapRect(strokeBoundingBox());
+    auto strokeBoundingBox = Rect::Invalid;
+    for(const auto& child : m_children) {
+        if(auto element = toSVGElement(child); element && !element->isHiddenElement()) {
+            strokeBoundingBox.unite(element->mapStrokeBoundingBox(transform * element->localTransform()));
+        }
+    }
+
+    if(!strokeBoundingBox.isValid())
+        strokeBoundingBox = transform.mapRect(Rect::Empty);
     return strokeBoundingBox;
 }
 
@@ -324,6 +340,14 @@ Rect SVGElement::paintBoundingBox() const
     if(m_clipper) m_paintBoundingBox.intersect(m_clipper->clipBoundingBox(this));
     if(m_masker) m_paintBoundingBox.intersect(m_masker->maskBoundingBox(this));
     return m_paintBoundingBox;
+}
+
+Rect SVGElement::mapPaintBoundingBox(const Transform& transform) const
+{
+    auto paintBoundingBox = mapStrokeBoundingBox(transform);
+    if(m_clipper) paintBoundingBox.intersect(transform.mapRect(m_clipper->clipBoundingBox(this)));
+    if(m_masker) paintBoundingBox.intersect(m_masker->mapMaskBoundingBox(this, transform));
+    return paintBoundingBox;
 }
 
 SVGMarkerElement* SVGElement::getMarker(std::string_view id) const
@@ -1056,7 +1080,7 @@ void SVGClipPathElement::applyClipMask(SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
         return;
-    auto maskImage = Canvas::create(state.currentTransform().mapRect(state.paintBoundingBox()).intersected(state.canvas()->extents()));
+    auto maskImage = Canvas::create(state.element()->mapPaintBoundingBox(state.currentTransform()).intersected(state.canvas()->extents()));
     auto currentTransform = state.currentTransform() * localTransform();
     if(m_clipPathUnits.value() == Units::ObjectBoundingBox) {
         auto bbox = state.fillBoundingBox();
@@ -1193,11 +1217,23 @@ Rect SVGMaskElement::maskBoundingBox(const SVGElement* element) const
     return maskBoundingBox.intersected(maskRect(element));
 }
 
+Rect SVGMaskElement::mapMaskBoundingBox(const SVGElement* element, const Transform& transform) const
+{
+    auto contentTransform = transform;
+    if(m_maskContentUnits.value() == Units::ObjectBoundingBox) {
+        auto bbox = element->fillBoundingBox();
+        contentTransform.translate(bbox.x, bbox.y);
+        contentTransform.scale(bbox.w, bbox.h);
+    }
+
+    return mapStrokeBoundingBox(contentTransform).intersected(transform.mapRect(maskRect(element)));
+}
+
 void SVGMaskElement::applyMask(SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
         return;
-    auto maskImage = Canvas::create(state.currentTransform().mapRect(state.paintBoundingBox()).intersected(state.canvas()->extents()));
+    auto maskImage = Canvas::create(state.element()->mapPaintBoundingBox(state.currentTransform()).intersected(state.canvas()->extents()));
     maskImage->clipRect(maskRect(state.element()), FillRule::NonZero, state.currentTransform());
 
     auto currentTransform = state.currentTransform();

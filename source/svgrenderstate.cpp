@@ -29,7 +29,7 @@ void SVGRenderState::beginGroup(const SVGBlendInfo& blendInfo)
 {
     auto requiresCompositing = blendInfo.requiresCompositing(m_mode);
     if(requiresCompositing) {
-        auto boundingBox = m_currentTransform.mapRect(m_element->paintBoundingBox());
+        auto boundingBox = m_element->mapPaintBoundingBox(m_currentTransform);
         boundingBox.intersect(m_canvas->extents());
         m_canvas = Canvas::create(boundingBox);
     } else {
