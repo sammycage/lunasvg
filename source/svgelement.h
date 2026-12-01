@@ -158,7 +158,15 @@ public:
     virtual Transform localTransform() const { return Transform::Identity; }
     virtual Rect fillBoundingBox() const;
     virtual Rect strokeBoundingBox() const;
+
+    // strokeBoundingBox() as the transform leaves it. A box mapped through a
+    // rotation is larger than what it holds, and larger again at every one
+    // inside it, so the transforms are gathered and applied to the shapes.
+    virtual Rect mapStrokeBoundingBox(const Transform& transform) const;
     virtual Rect paintBoundingBox() const;
+
+    // paintBoundingBox() as the transform leaves it.
+    Rect mapPaintBoundingBox(const Transform& transform) const;
 
     SVGMarkerElement* getMarker(std::string_view id) const;
     SVGClipPathElement* getClipper(std::string_view id) const;
@@ -393,6 +401,7 @@ public:
 
     Rect fillBoundingBox() const final;
     Rect strokeBoundingBox() const final;
+    Rect mapStrokeBoundingBox(const Transform& transform) const final { return transform.mapRect(strokeBoundingBox()); }
     void render(SVGRenderState& state) const final;
     void parseAttribute(PropertyID id, const std::string& value) final;
 
@@ -480,6 +489,7 @@ public:
 
     Rect maskRect(const SVGElement* element) const;
     Rect maskBoundingBox(const SVGElement* element) const;
+    Rect mapMaskBoundingBox(const SVGElement* element, const Transform& transform) const;
     void applyMask(SVGRenderState& state) const;
 
     void layoutElement(const SVGLayoutState& state) final;

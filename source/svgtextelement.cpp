@@ -563,6 +563,26 @@ void SVGTextElement::render(SVGRenderState& state) const
     newState.endGroup(blendInfo);
 }
 
+Rect SVGTextElement::mapStrokeBoundingBox(const Transform& transform) const
+{
+    auto boundingBox = transform.mapRect(strokeBoundingBox());
+    if(transform.preservesBoxes())
+        return boundingBox;
+    auto unstretched = Rect::Invalid;
+    for(const auto& fragment : m_fragments) {
+        const auto& font = fragment.element->font();
+        const auto& stroke = fragment.element->stroke();
+        auto fragmentTransform = transform * Transform::rotated(fragment.angle, fragment.x, fragment.y) * fragment.lengthAdjustTransform;
+        auto fragmentRect = fragmentTransform.mapRect(Rect(fragment.x, fragment.y - font.ascent(), fragment.width, fragment.height));
+        if(stroke.isRenderable())
+            fragmentRect = fragmentTransform.inflateForPen(fragmentRect, fragment.element->stroke_width() / 2.f);
+        unstretched.unite(fragmentRect);
+    }
+
+    boundingBox.unite(unstretched);
+    return boundingBox;
+}
+
 Rect SVGTextElement::boundingBox(bool includeStroke) const
 {
     auto boundingBox = Rect::Invalid;

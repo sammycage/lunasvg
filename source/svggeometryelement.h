@@ -34,6 +34,7 @@ public:
 
     Rect fillBoundingBox() const override { return m_fillBoundingBox; }
     Rect strokeBoundingBox() const override;
+    Rect mapStrokeBoundingBox(const Transform& transform) const override;
     void layoutElement(const SVGLayoutState& state) override;
 
     bool isRenderable() const { return !m_path.isNull() && !isDisplayNone() && !isVisibilityHidden(); }
@@ -49,6 +50,8 @@ public:
     const Path& path() const { return m_path; }
 
 private:
+    float strokeInflation() const;
+
     Path m_path;
     Rect m_fillBoundingBox;
     StrokeData m_strokeData;

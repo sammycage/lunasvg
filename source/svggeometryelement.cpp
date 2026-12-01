@@ -26,20 +26,37 @@ Rect SVGGeometryElement::strokeBoundingBox() const
 {
     auto strokeBoundingBox = fillBoundingBox();
     if(m_stroke.isRenderable()) {
-        float capLimit = m_strokeData.lineWidth() / 2.f;
-        if(m_strokeData.lineCap() == LineCap::Square)
-            capLimit *= PLUTOVG_SQRT2;
-        float joinLimit = m_strokeData.lineWidth() / 2.f;
-        if(m_strokeData.lineJoin() == LineJoin::Miter) {
-            joinLimit *= m_strokeData.miterLimit();
-        }
-
-        strokeBoundingBox.inflate(std::max(capLimit, joinLimit));
+        strokeBoundingBox.inflate(strokeInflation());
     }
 
     for(const auto& markerPosition : m_markerPositions)
         strokeBoundingBox.unite(markerPosition.markerBoundingBox(m_strokeData.lineWidth()));
     return strokeBoundingBox;
+}
+
+float SVGGeometryElement::strokeInflation() const
+{
+    float capLimit = m_strokeData.lineWidth() / 2.f;
+    if(m_strokeData.lineCap() == LineCap::Square)
+        capLimit *= PLUTOVG_SQRT2;
+    float joinLimit = m_strokeData.lineWidth() / 2.f;
+    if(m_strokeData.lineJoin() == LineJoin::Miter) {
+        joinLimit *= m_strokeData.miterLimit();
+    }
+
+    return std::max(capLimit, joinLimit);
+}
+
+Rect SVGGeometryElement::mapStrokeBoundingBox(const Transform& transform) const
+{
+    if(transform.preservesBoxes() || m_path.isEmpty())
+        return transform.mapRect(strokeBoundingBox());
+    auto boundingBox = m_path.boundingRect(transform);
+    if(m_stroke.isRenderable())
+        boundingBox = transform.inflateForPen(boundingBox, strokeInflation());
+    for(const auto& markerPosition : m_markerPositions)
+        boundingBox.unite(transform.mapRect(markerPosition.markerBoundingBox(m_strokeData.lineWidth())));
+    return boundingBox;
 }
 
 void SVGGeometryElement::layoutElement(const SVGLayoutState& state)

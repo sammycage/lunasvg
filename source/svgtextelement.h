@@ -148,6 +148,7 @@ public:
 
     Rect fillBoundingBox() const final { return boundingBox(false); }
     Rect strokeBoundingBox() const final { return boundingBox(true); }
+    Rect mapStrokeBoundingBox(const Transform& transform) const final;
 
     void layout(SVGLayoutState& state) final;
     void render(SVGRenderState& state) const final;
