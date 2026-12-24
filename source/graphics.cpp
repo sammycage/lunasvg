@@ -1,6 +1,7 @@
 #include "graphics.h"
 #include "lunasvg.h"
 
+#include <new>
 #include <cfloat>
 #include <cmath>
 
@@ -323,6 +324,8 @@ plutovg_path_t* Path::ensure()
         m_data = plutovg_path_clone(m_data);
     }
 
+    if(m_data == nullptr)
+        throw std::bad_alloc();
     return m_data;
 }
 
@@ -679,17 +682,36 @@ Canvas::~Canvas()
     plutovg_surface_destroy(m_surface);
 }
 
+static plutovg_canvas_t* createCanvas(plutovg_surface_t* surface)
+{
+    auto canvas = plutovg_canvas_create(surface);
+    if(canvas == nullptr) {
+        plutovg_surface_destroy(surface);
+        throw std::bad_alloc();
+    }
+
+    return canvas;
+}
+
+static plutovg_surface_t* createSurface(int width, int height)
+{
+    auto surface = plutovg_surface_create(width, height);
+    if(surface == nullptr)
+        throw std::bad_alloc();
+    return surface;
+}
+
 Canvas::Canvas(const Bitmap& bitmap)
     : m_surface(plutovg_surface_reference(bitmap.surface()))
-    , m_canvas(plutovg_canvas_create(m_surface))
+    , m_canvas(createCanvas(m_surface))
     , m_translation({1, 0, 0, 1, 0, 0})
     , m_x(0), m_y(0)
 {
 }
 
 Canvas::Canvas(int x, int y, int width, int height)
-    : m_surface(plutovg_surface_create(width, height))
-    , m_canvas(plutovg_canvas_create(m_surface))
+    : m_surface(createSurface(width, height))
+    , m_canvas(createCanvas(m_surface))
     , m_translation({1, 0, 0, 1, -static_cast<float>(x), -static_cast<float>(y)})
     , m_x(x), m_y(y)
 {
