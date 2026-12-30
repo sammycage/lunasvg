@@ -440,6 +440,15 @@ SVGLayoutState::SVGLayoutState(const SVGLayoutState& parent, const SVGElement* e
     , m_marker_end(parent.marker_end())
     , m_font_family(parent.font_family())
 {
+    // Resolve `color` first: `currentColor` in the other properties refers to it, whatever the order of the attributes.
+    if(auto attribute = element->findAttribute(PropertyID::Color)) {
+        std::string_view input(attribute->value());
+        stripLeadingAndTrailingSpaces(input);
+        if(!input.empty() && input.compare("inherit") != 0) {
+            m_color = parseColor(input, this, Color::Black);
+        }
+    }
+
     for(const auto& attribute : element->attributes()) {
         std::string_view input(attribute.value());
         stripLeadingAndTrailingSpaces(input);
@@ -451,9 +460,6 @@ SVGLayoutState::SVGLayoutState(const SVGLayoutState& parent, const SVGElement* e
             break;
         case PropertyID::Stroke:
             m_stroke = parsePaint(input, this, Color::Transparent);
-            break;
-        case PropertyID::Color:
-            m_color = parseColor(input, this, Color::Black);
             break;
         case PropertyID::Stop_Color:
             m_stop_color = parseColor(input, this, Color::Black);
