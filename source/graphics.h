@@ -71,8 +71,9 @@ private:
 constexpr Color Color::colorWithAlpha(float opacity) const
 {
     auto rgb = m_value & 0x00FFFFFF;
-    auto a = static_cast<int>(alpha() * std::clamp(opacity, 0.f, 1.f));
-    return Color(rgb | a << 24);
+    float clamped = (opacity > 0.f) ? ((opacity < 1.f) ? opacity : 1.f) : 0.f;
+    auto a = static_cast<uint32_t>(alpha() * clamped);
+    return Color(rgb | (a << 24));
 }
 
 class Point {
